@@ -1,5 +1,5 @@
 // 悬浮快捷回复按钮 · SillyTavern 扩展
-// 点击数字即快速回复，面板可拖动 / 折叠 / 自定义标签。
+// 点击数字即快速回复，面板可拖动 / 折叠 / 自定义标签 / 调节大小。
 
 (function () {
     'use strict';
@@ -10,6 +10,8 @@
         labels: ['1', '2', '3', '4'],
         columns: 2,
         opacity: 0.92,
+        buttonSize: 46,        // 按钮边长（px）
+        fontSize: 18,          // 按钮字号（px）
         position: { left: null, top: null },
         collapsed: false,
         enabled: true,
@@ -56,8 +58,11 @@
     function sendText(text) {
         const $ = window.jQuery;
         if ($ && $.fn && $('#send_textarea').length) {
-            $('#send_textarea').val(text).trigger('focus');
-            const btn = $('#send_button');
+            $('#send_textarea').val(text).trigger('input');
+            // 官方发送按钮 id 为 #send_but；兼容其它版本别名
+            let btn = $('#send_but');
+            if (!btn.length) btn = $('#send_button');
+            if (!btn.length) btn = $('[id*="send_but"]').first();
             if (btn.length) {
                 btn.trigger('click');
             } else {
@@ -65,12 +70,12 @@
             }
             return;
         }
+        // 无 jQuery 兜底
         const ta = document.getElementById('send_textarea');
         if (!ta) return;
         ta.value = text;
         ta.dispatchEvent(new Event('input', { bubbles: true }));
-        ta.focus();
-        const btn = document.getElementById('send_button');
+        const btn = document.getElementById('send_but') || document.getElementById('send_button');
         if (btn) btn.click();
     }
 
@@ -119,13 +124,30 @@
         return fab;
     }
 
+    function sliderRow(labelText, id, min, max, step) {
+        const row = el('div', 'fqr-set-row');
+        const head = el('div', 'fqr-set-row-head');
+        head.appendChild(el('label', '', labelText));
+        const val = el('span', 'fqr-set-val');
+        val.id = id + '-val';
+        head.appendChild(val);
+        row.appendChild(head);
+        const input = el('input', 'fqr-input');
+        input.type = 'range';
+        input.min = String(min);
+        input.max = String(max);
+        input.step = String(step);
+        input.id = id;
+        row.appendChild(input);
+        return row;
+    }
+
     function buildSettings() {
         const box = el('div', 'fqr-settings');
         box.id = 'fqr-settings';
         box.hidden = true;
 
-        const title = el('div', 'fqr-set-title', '悬浮快捷回复 · 设置');
-        box.appendChild(title);
+        box.appendChild(el('div', 'fqr-set-title', '悬浮快捷回复 · 设置'));
 
         const labels = el('div', 'fqr-set-row');
         labels.appendChild(el('label', '', '按钮文字（用逗号分隔）'));
@@ -148,6 +170,9 @@
         cols.appendChild(colSel);
         box.appendChild(cols);
 
+        box.appendChild(sliderRow('按钮大小', 'fqr-size', 28, 100, 2));
+        box.appendChild(sliderRow('文字大小', 'fqr-font', 10, 40, 1));
+
         const op = el('div', 'fqr-set-row');
         op.appendChild(el('label', '', '不透明度'));
         const opInput = el('input', 'fqr-input');
@@ -158,6 +183,9 @@
         opInput.id = 'fqr-opacity';
         op.appendChild(opInput);
         box.appendChild(op);
+
+        const hint = el('div', 'fqr-set-hint', '点数字 = 立即发送 · 拖动标题栏移动 · 双击标题栏折叠');
+        box.appendChild(hint);
 
         const btns = el('div', 'fqr-set-btns');
         const saveBtn = el('button', 'fqr-btn primary', '保存');
@@ -183,6 +211,9 @@
         grid.style.gridTemplateColumns = 'repeat(' + settings.columns + ', 1fr)';
         settings.labels.forEach((label) => {
             const b = el('button', 'fqr-digit', escapeHtml(label));
+            b.style.height = settings.buttonSize + 'px';
+            b.style.minWidth = settings.buttonSize + 'px';
+            b.style.fontSize = settings.fontSize + 'px';
             b.addEventListener('click', (e) => {
                 e.stopPropagation();
                 sendText(label);
@@ -315,6 +346,13 @@
             save();
         });
 
+        // 设置面板：滑块实时显示数值
+        settingsBox.addEventListener('input', (e) => {
+            const id = e.target.id;
+            if (id === 'fqr-size') settingsBox.querySelector('#fqr-size-val').textContent = e.target.value + ' px';
+            if (id === 'fqr-font') settingsBox.querySelector('#fqr-font-val').textContent = e.target.value + ' px';
+        });
+
         // 设置面板按钮
         settingsBox.addEventListener('click', (e) => {
             const act = e.target.dataset && e.target.dataset.act;
@@ -331,6 +369,8 @@
                 const labels = raw.split(',').map((s) => s.trim()).filter((s) => s.length);
                 if (labels.length) settings.labels = labels.slice(0, 12);
                 settings.columns = clamp(parseInt(settingsBox.querySelector('#fqr-cols').value, 10) || 2, 1, 6);
+                settings.buttonSize = clamp(parseInt(settingsBox.querySelector('#fqr-size').value, 10) || 46, 28, 100);
+                settings.fontSize = clamp(parseInt(settingsBox.querySelector('#fqr-font').value, 10) || 18, 10, 40);
                 settings.opacity = clamp(parseFloat(settingsBox.querySelector('#fqr-opacity').value) || 0.92, 0.3, 1);
                 renderButtons(panel);
                 applyAppearance(panel, fab);
@@ -346,6 +386,10 @@
     function openSettings(box) {
         box.querySelector('#fqr-labels').value = settings.labels.join(',');
         box.querySelector('#fqr-cols').value = String(settings.columns);
+        box.querySelector('#fqr-size').value = String(settings.buttonSize);
+        box.querySelector('#fqr-size-val').textContent = settings.buttonSize + ' px';
+        box.querySelector('#fqr-font').value = String(settings.fontSize);
+        box.querySelector('#fqr-font-val').textContent = settings.fontSize + ' px';
         box.querySelector('#fqr-opacity').value = String(settings.opacity);
         box.hidden = false;
     }

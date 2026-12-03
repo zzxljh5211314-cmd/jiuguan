@@ -78,8 +78,8 @@
 }
 
 .fqr-digit {
-    min-width: 44px;
-    height: 44px;
+    min-width: 46px;
+    height: 46px;
     font-size: 18px;
     font-weight: 700;
     color: var(--fqr-text, #ffffff);
@@ -171,6 +171,25 @@
 
 .fqr-input:focus {
     border-color: #4f7cff;
+}
+
+.fqr-set-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.fqr-set-val {
+    font-size: 12px;
+    opacity: 0.85;
+    font-variant-numeric: tabular-nums;
+}
+
+.fqr-set-hint {
+    font-size: 11px;
+    line-height: 1.6;
+    opacity: 0.65;
+    margin: 2px 0 10px;
 }
 
 .fqr-set-btns {
