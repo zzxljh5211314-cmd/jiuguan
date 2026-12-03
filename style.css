@@ -1,0 +1,225 @@
+/* 悬浮快捷回复按钮样式 */
+
+.fqr-panel {
+    position: fixed;
+    z-index: 9998;
+    display: flex;
+    flex-direction: column;
+    min-width: 150px;
+    background: var(--fqr-bg, rgba(30, 32, 38, 0.82));
+    border: 1px solid var(--fqr-border, rgba(255, 255, 255, 0.14));
+    border-radius: 14px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    overflow: hidden;
+    user-select: none;
+    transition: box-shadow 0.2s ease;
+}
+
+.fqr-panel.fqr-dragging {
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+
+.fqr-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 9px 7px 12px;
+    cursor: grab;
+    touch-action: none;
+    background: var(--fqr-head-bg, rgba(255, 255, 255, 0.06));
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fqr-header:active {
+    cursor: grabbing;
+}
+
+.fqr-title {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--fqr-text, #e8e8ea);
+    white-space: nowrap;
+}
+
+.fqr-head-actions {
+    display: flex;
+    gap: 4px;
+}
+
+.fqr-ico {
+    width: 22px;
+    height: 22px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--fqr-text, #e8e8ea);
+    background: rgba(255, 255, 255, 0.08);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.15s ease;
+}
+
+.fqr-ico:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.fqr-grid {
+    display: grid;
+    gap: 6px;
+    padding: 9px;
+}
+
+.fqr-digit {
+    min-width: 44px;
+    height: 44px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--fqr-text, #ffffff);
+    background: var(--fqr-btn-bg, rgba(255, 255, 255, 0.1));
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.fqr-digit:hover {
+    background: var(--fqr-btn-hover, rgba(88, 154, 255, 0.35));
+}
+
+.fqr-digit:active {
+    transform: scale(0.92);
+}
+
+.fqr-fab {
+    position: fixed;
+    z-index: 9998;
+    display: none;
+    width: 52px;
+    height: 52px;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    color: #fff;
+    background: linear-gradient(135deg, #4f7cff, #7a4dff);
+    border: none;
+    border-radius: 50%;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    cursor: pointer;
+}
+
+.fqr-fab:active {
+    transform: scale(0.94);
+}
+
+/* 设置面板 */
+.fqr-settings {
+    position: fixed;
+    z-index: 9999;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: min(360px, 92vw);
+    padding: 18px;
+    background: var(--fqr-set-bg, #26282f);
+    color: var(--fqr-text, #e8e8ea);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px;
+    box-shadow: 0 14px 48px rgba(0, 0, 0, 0.6);
+}
+
+.fqr-settings[hidden] {
+    display: none;
+}
+
+.fqr-set-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 16px;
+}
+
+.fqr-set-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+}
+
+.fqr-set-row label {
+    font-size: 12px;
+    opacity: 0.8;
+}
+
+.fqr-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    font-size: 14px;
+    color: var(--fqr-text, #e8e8ea);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    outline: none;
+}
+
+.fqr-input:focus {
+    border-color: #4f7cff;
+}
+
+.fqr-set-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.fqr-btn {
+    flex: 1 1 auto;
+    padding: 9px 12px;
+    font-size: 13px;
+    color: var(--fqr-text, #e8e8ea);
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.fqr-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.fqr-btn.primary {
+    background: #4f7cff;
+    border-color: #4f7cff;
+    color: #fff;
+}
+
+.fqr-btn.primary:hover {
+    background: #3f6ae8;
+}
+
+/* 浅色主题适配 */
+body.theme-light .fqr-panel,
+body.theme-light .fqr-settings {
+    --fqr-bg: rgba(255, 255, 255, 0.9);
+    --fqr-head-bg: rgba(0, 0, 0, 0.04);
+    --fqr-text: #22242a;
+    --fqr-btn-bg: rgba(0, 0, 0, 0.06);
+    --fqr-btn-hover: rgba(79, 124, 255, 0.25);
+    --fqr-set-bg: #ffffff;
+    border-color: rgba(0, 0, 0, 0.15);
+}
+
+body.theme-light .fqr-digit,
+body.theme-light .fqr-ico,
+body.theme-light .fqr-btn,
+body.theme-light .fqr-input {
+    border-color: rgba(0, 0, 0, 0.16);
+}
