@@ -269,7 +269,8 @@
         grid.innerHTML = '';
         panel.classList.remove('fqr-grid', 'fqr-vertical', 'fqr-circle');
         panel.classList.add('fqr-' + settings.layout);
-        grid.style.gridTemplateColumns = 'repeat(' + settings.columns + ', 1fr)';
+        // 用按钮固定尺寸而非 1fr，避免面板被拉伸撑宽
+        grid.style.gridTemplateColumns = 'repeat(' + settings.columns + ', ' + settings.buttonSize + 'px)';
         grid.style.width = '';
         grid.style.height = '';
 
