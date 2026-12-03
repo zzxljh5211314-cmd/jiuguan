@@ -16,6 +16,7 @@
         layout: 'grid',          // grid | vertical | circle
         columns: 2,
         opacity: 0.92,
+        panelWidth: 130,       // 面板宽度（网格 / 竖条）
         buttonSize: 46,
         fontSize: 18,
         position: { left: null, top: null },
@@ -139,7 +140,6 @@
 
         const header = el('div', 'fqr-header');
         header.id = 'fqr-header';
-        header.appendChild(el('span', 'fqr-title', '快捷回复'));
 
         const actions = el('div', 'fqr-head-actions');
         const gear = el('button', 'fqr-ico', '⚙');
@@ -230,6 +230,7 @@
         cols.appendChild(colSel);
         box.appendChild(cols);
 
+        box.appendChild(sliderRow('面板宽度', 'fqr-width', 60, 320, 2));
         box.appendChild(sliderRow('按钮大小', 'fqr-size', 28, 100, 2));
         box.appendChild(sliderRow('文字大小', 'fqr-font', 10, 40, 1));
 
@@ -269,8 +270,13 @@
         grid.innerHTML = '';
         panel.classList.remove('fqr-grid', 'fqr-vertical', 'fqr-circle');
         panel.classList.add('fqr-' + settings.layout);
-        // 用按钮固定尺寸而非 1fr，避免面板被拉伸撑宽
-        grid.style.gridTemplateColumns = 'repeat(' + settings.columns + ', ' + settings.buttonSize + 'px)';
+        // 网格 / 竖条用面板宽度；圆形由半径决定
+        if (settings.layout === 'circle') {
+            panel.style.width = '';
+        } else {
+            panel.style.width = settings.panelWidth + 'px';
+        }
+        grid.style.gridTemplateColumns = 'repeat(' + settings.columns + ', 1fr)';
         grid.style.width = '';
         grid.style.height = '';
 
@@ -476,6 +482,7 @@
         // 滑块实时数值
         settingsBox.addEventListener('input', (e) => {
             const id = e.target.id;
+            if (id === 'fqr-width') settingsBox.querySelector('#fqr-width-val').textContent = e.target.value + ' px';
             if (id === 'fqr-size') settingsBox.querySelector('#fqr-size-val').textContent = e.target.value + ' px';
             if (id === 'fqr-font') settingsBox.querySelector('#fqr-font-val').textContent = e.target.value + ' px';
         });
@@ -504,6 +511,7 @@
                 settings.buttons = editing.buttons.length ? editing.buttons : clone(DEFAULT.buttons);
                 settings.layout = settingsBox.querySelector('#fqr-layout').value;
                 settings.columns = clamp(parseInt(settingsBox.querySelector('#fqr-cols').value, 10) || 2, 1, 6);
+                settings.panelWidth = clamp(parseInt(settingsBox.querySelector('#fqr-width').value, 10) || 130, 60, 320);
                 settings.buttonSize = clamp(parseInt(settingsBox.querySelector('#fqr-size').value, 10) || 46, 28, 100);
                 settings.fontSize = clamp(parseInt(settingsBox.querySelector('#fqr-font').value, 10) || 18, 10, 40);
                 settings.opacity = clamp(parseFloat(settingsBox.querySelector('#fqr-opacity').value) || 0.92, 0.3, 1);
@@ -522,6 +530,8 @@
         editing = clone(settings);
         box.querySelector('#fqr-layout').value = settings.layout;
         box.querySelector('#fqr-cols').value = String(settings.columns);
+        box.querySelector('#fqr-width').value = String(settings.panelWidth);
+        box.querySelector('#fqr-width-val').textContent = settings.panelWidth + ' px';
         box.querySelector('#fqr-size').value = String(settings.buttonSize);
         box.querySelector('#fqr-size-val').textContent = settings.buttonSize + ' px';
         box.querySelector('#fqr-font').value = String(settings.fontSize);
