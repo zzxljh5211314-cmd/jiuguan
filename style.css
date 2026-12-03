@@ -71,10 +71,35 @@
     background: rgba(255, 255, 255, 0.2);
 }
 
+/* ===== 网格布局（默认） ===== */
 .fqr-grid {
     display: grid;
     gap: 6px;
     padding: 9px;
+}
+
+/* ===== 竖条布局 ===== */
+.fqr-panel.fqr-vertical .fqr-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.fqr-panel.fqr-vertical .fqr-digit {
+    width: 100%;
+}
+
+/* ===== 圆形布局 ===== */
+.fqr-panel.fqr-circle .fqr-grid {
+    display: block;
+    position: relative;
+    margin: 6px auto;
+    padding: 0;
+}
+
+.fqr-panel.fqr-circle .fqr-digit {
+    position: absolute;
+    border-radius: 50%;
 }
 
 .fqr-digit {
@@ -119,14 +144,16 @@
     transform: scale(0.94);
 }
 
-/* 设置面板 */
+/* ===== 设置面板 ===== */
 .fqr-settings {
     position: fixed;
     z-index: 9999;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    width: min(360px, 92vw);
+    width: min(420px, 94vw);
+    max-height: 88vh;
+    overflow-y: auto;
     padding: 18px;
     background: var(--fqr-set-bg, #26282f);
     color: var(--fqr-text, #e8e8ea);
@@ -152,9 +179,21 @@
     margin-bottom: 14px;
 }
 
-.fqr-set-row label {
+.fqr-set-row > label {
     font-size: 12px;
     opacity: 0.8;
+}
+
+.fqr-set-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.fqr-set-val {
+    font-size: 12px;
+    opacity: 0.85;
+    font-variant-numeric: tabular-nums;
 }
 
 .fqr-input {
@@ -173,16 +212,46 @@
     border-color: #4f7cff;
 }
 
-.fqr-set-row-head {
+/* 按钮编辑列表 */
+.fqr-btn-list {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
+    gap: 6px;
 }
 
-.fqr-set-val {
-    font-size: 12px;
-    opacity: 0.85;
-    font-variant-numeric: tabular-nums;
+.fqr-btn-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.fqr-btn-row .fqr-input {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 7px 8px;
+    font-size: 13px;
+}
+
+.fqr-btn-del {
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+    line-height: 1;
+    color: #fff;
+    background: rgba(220, 70, 70, 0.75);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.fqr-btn-del:hover {
+    background: rgba(220, 70, 70, 1);
+}
+
+.fqr-add {
+    margin-top: 2px;
+    border-style: dashed;
 }
 
 .fqr-set-hint {
@@ -224,7 +293,7 @@
     background: #3f6ae8;
 }
 
-/* 浅色主题适配 */
+/* ===== 浅色主题适配 ===== */
 body.theme-light .fqr-panel,
 body.theme-light .fqr-settings {
     --fqr-bg: rgba(255, 255, 255, 0.9);

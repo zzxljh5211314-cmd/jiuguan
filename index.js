@@ -1,5 +1,5 @@
 // 悬浮快捷回复按钮 · SillyTavern 扩展
-// 点击数字即快速回复，面板可拖动 / 折叠 / 自定义标签 / 调节大小。
+// 三种布局（网格 / 竖条 / 圆形）+ 可增删自定义按钮 + 点击即发送。
 
 (function () {
     'use strict';
@@ -7,17 +7,24 @@
     const MODULE_NAME = 'floating_quick_reply';
 
     const DEFAULT = Object.freeze({
-        labels: ['1', '2', '3', '4'],
+        buttons: [
+            { label: '1', value: '1' },
+            { label: '2', value: '2' },
+            { label: '3', value: '3' },
+            { label: '4', value: '4' },
+        ],
+        layout: 'grid',          // grid | vertical | circle
         columns: 2,
         opacity: 0.92,
-        buttonSize: 46,        // 按钮边长（px）
-        fontSize: 18,          // 按钮字号（px）
+        buttonSize: 46,
+        fontSize: 18,
         position: { left: null, top: null },
         collapsed: false,
         enabled: true,
     });
 
     let settings = null;
+    let editing = null;          // 设置面板中的临时副本，保存后才写回
     let inited = false;
 
     /* ---------- 上下文与设置 ---------- */
@@ -36,12 +43,31 @@
     function getSettings() {
         const ctx = getCtx();
         const store = ctx && ctx.extensionSettings;
-        if (!store) return clone(DEFAULT);
+        if (!store) return migrate(clone(DEFAULT));
         if (!store[MODULE_NAME]) {
             store[MODULE_NAME] = clone(DEFAULT);
             ctx.saveSettingsDebounced && ctx.saveSettingsDebounced();
         }
-        const s = store[MODULE_NAME];
+        const s = migrate(store[MODULE_NAME]);
+        // 把迁移结果写回，保证升级后结构稳定
+        Object.keys(s).forEach((k) => { store[MODULE_NAME][k] = s[k]; });
+        return s;
+    }
+
+    // 兼容旧版 labels 结构
+    function migrate(s) {
+        if (!s.buttons || !Array.isArray(s.buttons)) {
+            if (Array.isArray(s.labels)) {
+                s.buttons = s.labels.map((v) => ({ label: String(v), value: String(v) }));
+            } else {
+                s.buttons = clone(DEFAULT.buttons);
+            }
+        }
+        s.buttons = s.buttons.map((b) => ({
+            label: String(b.label != null ? b.label : ''),
+            value: String(b.value != null ? b.value : (b.label != null ? b.label : '')),
+        }));
+        if (!['grid', 'vertical', 'circle'].includes(s.layout)) s.layout = 'grid';
         Object.keys(DEFAULT).forEach((k) => {
             if (!(k in s)) s[k] = clone(DEFAULT[k]);
         });
@@ -53,30 +79,49 @@
         if (ctx && ctx.saveSettingsDebounced) ctx.saveSettingsDebounced();
     }
 
-    /* ---------- 发送 ---------- */
+    /* ---------- 发送（含手机键盘抑制） ---------- */
 
     function sendText(text) {
         const $ = window.jQuery;
-        if ($ && $.fn && $('#send_textarea').length) {
-            $('#send_textarea').val(text).trigger('input');
-            // 官方发送按钮 id 为 #send_but；兼容其它版本别名
-            let btn = $('#send_but');
-            if (!btn.length) btn = $('#send_button');
-            if (!btn.length) btn = $('[id*="send_but"]').first();
-            if (btn.length) {
-                btn.trigger('click');
-            } else {
-                $('#send_form').trigger('submit');
-            }
-            return;
-        }
-        // 无 jQuery 兜底
         const ta = document.getElementById('send_textarea');
-        if (!ta) return;
-        ta.value = text;
-        ta.dispatchEvent(new Event('input', { bubbles: true }));
-        const btn = document.getElementById('send_but') || document.getElementById('send_button');
-        if (btn) btn.click();
+        let origFocus = null;
+
+        // 酒馆点击发送后会 focus 输入框，手机会弹键盘。
+        // 这里临时把 focus 换成空函数，并在发送后延迟恢复 + 反复 blur。
+        if (ta && typeof ta.focus === 'function') {
+            origFocus = ta.focus;
+            ta.focus = function () { return ta; };
+        }
+        const doBlur = () => {
+            try {
+                if (document.activeElement && document.activeElement !== document.body) {
+                    document.activeElement.blur();
+                }
+                if (ta && typeof ta.blur === 'function') ta.blur();
+            } catch (_) {}
+        };
+
+        try {
+            if ($ && $.fn && $('#send_textarea').length) {
+                $('#send_textarea').val(text).trigger('input');
+                let btn = $('#send_but');
+                if (!btn.length) btn = $('#send_button');
+                if (!btn.length) btn = $('[id*="send_but"]').first();
+                if (btn.length) btn.trigger('click');
+                else $('#send_form').trigger('submit');
+            } else if (ta) {
+                ta.value = text;
+                ta.dispatchEvent(new Event('input', { bubbles: true }));
+                const btn = document.getElementById('send_but') || document.getElementById('send_button');
+                if (btn) btn.click();
+            }
+        } finally {
+            doBlur();
+            setTimeout(() => {
+                doBlur();
+                if (origFocus && ta) ta.focus = origFocus;
+            }, 400);
+        }
     }
 
     /* ---------- DOM 构建 ---------- */
@@ -149,17 +194,32 @@
 
         box.appendChild(el('div', 'fqr-set-title', '悬浮快捷回复 · 设置'));
 
-        const labels = el('div', 'fqr-set-row');
-        labels.appendChild(el('label', '', '按钮文字（用逗号分隔）'));
-        const labelsInput = el('input', 'fqr-input');
-        labelsInput.type = 'text';
-        labelsInput.id = 'fqr-labels';
-        labelsInput.placeholder = '1,2,3,4';
-        labels.appendChild(labelsInput);
-        box.appendChild(labels);
+        // 布局选择
+        const layout = el('div', 'fqr-set-row');
+        layout.appendChild(el('label', '', '显示样式'));
+        const layoutSel = el('select', 'fqr-input');
+        layoutSel.id = 'fqr-layout';
+        [['grid', '网格'], ['vertical', '竖条'], ['circle', '圆形']].forEach(([v, t]) => {
+            const o = el('option', '', t);
+            o.value = v;
+            layoutSel.appendChild(o);
+        });
+        layout.appendChild(layoutSel);
+        box.appendChild(layout);
+
+        // 按钮编辑区
+        const br = el('div', 'fqr-set-row');
+        br.appendChild(el('label', '', '按钮列表（显示文字 / 发送内容）'));
+        const list = el('div', 'fqr-btn-list');
+        list.id = 'fqr-btn-list';
+        br.appendChild(list);
+        const addBtn = el('button', 'fqr-btn fqr-add', '＋ 添加按钮');
+        addBtn.dataset.act = 'add-btn';
+        br.appendChild(addBtn);
+        box.appendChild(br);
 
         const cols = el('div', 'fqr-set-row');
-        cols.appendChild(el('label', '', '每行按钮数'));
+        cols.appendChild(el('label', '', '每行按钮数（网格样式）'));
         const colSel = el('select', 'fqr-input');
         colSel.id = 'fqr-cols';
         [1, 2, 3, 4, 5, 6].forEach((n) => {
@@ -184,8 +244,7 @@
         op.appendChild(opInput);
         box.appendChild(op);
 
-        const hint = el('div', 'fqr-set-hint', '点数字 = 立即发送 · 拖动标题栏移动 · 双击标题栏折叠');
-        box.appendChild(hint);
+        box.appendChild(el('div', 'fqr-set-hint', '显示文字=按钮上写的；发送内容=点它发出的字。留空则同显示文字。拖动标题栏移动，双击折叠。'));
 
         const btns = el('div', 'fqr-set-btns');
         const saveBtn = el('button', 'fqr-btn primary', '保存');
@@ -208,24 +267,53 @@
     function renderButtons(panel) {
         const grid = panel.querySelector('#fqr-grid');
         grid.innerHTML = '';
+        panel.classList.remove('fqr-grid', 'fqr-vertical', 'fqr-circle');
+        panel.classList.add('fqr-' + settings.layout);
         grid.style.gridTemplateColumns = 'repeat(' + settings.columns + ', 1fr)';
-        settings.labels.forEach((label) => {
-            const b = el('button', 'fqr-digit', escapeHtml(label));
+        grid.style.width = '';
+        grid.style.height = '';
+
+        const list = settings.buttons;
+        const n = list.length;
+
+        // 圆形布局：把按钮摆到圆周上
+        let radius = 0;
+        let cx = 0;
+        let cy = 0;
+        if (settings.layout === 'circle' && n > 0) {
+            const size = settings.buttonSize;
+            const minR = n > 1 ? (size / 2) / Math.sin(Math.PI / n) + 4 : size;
+            radius = Math.max(minR, size * 1.1);
+            const diameter = radius * 2 + size + 8;
+            cx = diameter / 2;
+            cy = diameter / 2;
+            grid.style.width = diameter + 'px';
+            grid.style.height = diameter + 'px';
+        }
+
+        list.forEach((item, i) => {
+            const b = el('button', 'fqr-digit');
+            b.textContent = item.label || ' ';
+            b.title = '发送：' + (item.value || item.label);
             b.style.height = settings.buttonSize + 'px';
             b.style.minWidth = settings.buttonSize + 'px';
             b.style.fontSize = settings.fontSize + 'px';
+
+            if (settings.layout === 'circle') {
+                const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+                const x = cx + radius * Math.cos(angle) - settings.buttonSize / 2;
+                const y = cy + radius * Math.sin(angle) - settings.buttonSize / 2;
+                b.style.left = x + 'px';
+                b.style.top = y + 'px';
+            }
+
+            const value = item.value || item.label;
             b.addEventListener('click', (e) => {
                 e.stopPropagation();
-                sendText(label);
+                sendText(value);
             });
             grid.appendChild(b);
         });
-    }
-
-    function escapeHtml(s) {
-        return String(s).replace(/[&<>"']/g, (c) => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-        }[c]));
     }
 
     function applyAppearance(panel, fab) {
@@ -299,6 +387,47 @@
         handle.addEventListener('pointercancel', end);
     }
 
+    /* ---------- 按钮编辑器 ---------- */
+
+    function renderEditor(box) {
+        const list = box.querySelector('#fqr-btn-list');
+        list.innerHTML = '';
+        editing.buttons.forEach((item, i) => {
+            const row = el('div', 'fqr-btn-row');
+            const label = el('input', 'fqr-input fqr-btn-label');
+            label.type = 'text';
+            label.value = item.label;
+            label.placeholder = '显示';
+            label.dataset.index = String(i);
+            label.dataset.field = 'label';
+            const value = el('input', 'fqr-input fqr-btn-value');
+            value.type = 'text';
+            value.value = item.value;
+            value.placeholder = '发送内容';
+            value.dataset.index = String(i);
+            value.dataset.field = 'value';
+            const del = el('button', 'fqr-btn-del', '×');
+            del.dataset.act = 'del-btn';
+            del.dataset.index = String(i);
+            del.title = '删除';
+            row.appendChild(label);
+            row.appendChild(value);
+            row.appendChild(del);
+            list.appendChild(row);
+        });
+    }
+
+    function syncEditorToEditing(box) {
+        const rows = box.querySelectorAll('.fqr-btn-row');
+        const arr = [];
+        rows.forEach((row) => {
+            const label = row.querySelector('.fqr-btn-label').value.trim();
+            const value = row.querySelector('.fqr-btn-value').value.trim();
+            if (label || value) arr.push({ label: label || value, value: value || label });
+        });
+        editing.buttons = arr;
+    }
+
     /* ---------- 初始化 ---------- */
 
     function init() {
@@ -318,7 +447,6 @@
         applyPosition(panel, fab);
         enableDrag(panel, panel.querySelector('#fqr-header'), fab);
 
-        // 标题栏双击折叠
         panel.querySelector('#fqr-header').addEventListener('dblclick', (e) => {
             if (e.target.closest('.fqr-ico')) return;
             settings.collapsed = !settings.collapsed;
@@ -326,7 +454,6 @@
             save();
         });
 
-        // 面板上的按钮
         panel.addEventListener('click', (e) => {
             const act = e.target.dataset && e.target.dataset.act;
             if (act === 'collapse') {
@@ -338,7 +465,6 @@
             }
         });
 
-        // 展开按钮
         fab.addEventListener('click', () => {
             settings.collapsed = false;
             applyAppearance(panel, fab);
@@ -346,18 +472,26 @@
             save();
         });
 
-        // 设置面板：滑块实时显示数值
+        // 滑块实时数值
         settingsBox.addEventListener('input', (e) => {
             const id = e.target.id;
             if (id === 'fqr-size') settingsBox.querySelector('#fqr-size-val').textContent = e.target.value + ' px';
             if (id === 'fqr-font') settingsBox.querySelector('#fqr-font-val').textContent = e.target.value + ' px';
         });
 
-        // 设置面板按钮
         settingsBox.addEventListener('click', (e) => {
             const act = e.target.dataset && e.target.dataset.act;
             if (!act) return;
-            if (act === 'close-set') {
+            if (act === 'add-btn') {
+                syncEditorToEditing(settingsBox);
+                editing.buttons.push({ label: String(editing.buttons.length + 1), value: String(editing.buttons.length + 1) });
+                renderEditor(settingsBox);
+            } else if (act === 'del-btn') {
+                syncEditorToEditing(settingsBox);
+                const idx = parseInt(e.target.dataset.index, 10);
+                if (!isNaN(idx)) editing.buttons.splice(idx, 1);
+                renderEditor(settingsBox);
+            } else if (act === 'close-set') {
                 settingsBox.hidden = true;
             } else if (act === 'reset-pos') {
                 settings.position = { left: null, top: null };
@@ -365,9 +499,9 @@
                 settingsBox.hidden = true;
                 save();
             } else if (act === 'save') {
-                const raw = settingsBox.querySelector('#fqr-labels').value;
-                const labels = raw.split(',').map((s) => s.trim()).filter((s) => s.length);
-                if (labels.length) settings.labels = labels.slice(0, 12);
+                syncEditorToEditing(settingsBox);
+                settings.buttons = editing.buttons.length ? editing.buttons : clone(DEFAULT.buttons);
+                settings.layout = settingsBox.querySelector('#fqr-layout').value;
                 settings.columns = clamp(parseInt(settingsBox.querySelector('#fqr-cols').value, 10) || 2, 1, 6);
                 settings.buttonSize = clamp(parseInt(settingsBox.querySelector('#fqr-size').value, 10) || 46, 28, 100);
                 settings.fontSize = clamp(parseInt(settingsBox.querySelector('#fqr-font').value, 10) || 18, 10, 40);
@@ -384,13 +518,15 @@
     }
 
     function openSettings(box) {
-        box.querySelector('#fqr-labels').value = settings.labels.join(',');
+        editing = clone(settings);
+        box.querySelector('#fqr-layout').value = settings.layout;
         box.querySelector('#fqr-cols').value = String(settings.columns);
         box.querySelector('#fqr-size').value = String(settings.buttonSize);
         box.querySelector('#fqr-size-val').textContent = settings.buttonSize + ' px';
         box.querySelector('#fqr-font').value = String(settings.fontSize);
         box.querySelector('#fqr-font-val').textContent = settings.fontSize + ' px';
         box.querySelector('#fqr-opacity').value = String(settings.opacity);
+        renderEditor(box);
         box.hidden = false;
     }
 
